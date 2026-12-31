@@ -1,31 +1,34 @@
 {
-  "success": true,
-  "result": {
-    "results": [
+  "result": [
       {
-        "name": "apoio-familiar",
-        "title": "Apoio financeiro às famílias",
-        "notes": "Informações sobre benefícios sociais e apoio financeiro para famílias elegíveis.",
-        "tags": [{ "name": "assistência social" }, { "name": "família" }]
+        "id": "apoio-familiar",
+        "titulo": "Apoio financeiro às famílias",
+        "descricao": "Informações sobre benefícios sociais e apoio financeiro para famílias elegíveis.",
+        "organizacao": "Ministério do Desenvolvimento Social",
+        "temas": ["assistência social", "família"],
+        "url": "https://dados.gov.br/dataset/apoio-familiar"
       },
       {
-        "name": "auxilio-moradia",
-        "title": "Auxílio para moradia",
-        "notes": "Programa de auxílio habitacional e orientação para solicitar o benefício.",
-        "tags": [{ "name": "moradia" }, { "name": "benefício" }]
+        "id": "auxilio-moradia",
+        "titulo": "Auxílio para moradia",
+        "descricao": "Programa de auxílio habitacional e orientação para solicitar o benefício.",
+        "organizacao": "Ministério das Cidades",
+        "temas": ["moradia", "benefício"],
+        "url": "https://dados.gov.br/dataset/auxilio-moradia"
       },
       {
-        "name": "licitacoes-publicas",
-        "title": "Licitações e contratos públicos",
-        "notes": "Dados de licitação, contratos e despesas do governo federal.",
-        "tags": [{ "name": "assistência social" }]
+        "id": "licitacoes-publicas",
+        "titulo": "Licitações e contratos públicos",
+        "descricao": "Dados de licitação, contratos e despesas do governo federal.",
+        "temas": ["assistência social"],
+        "url": "https://dados.gov.br/dataset/licitacoes-publicas"
       },
       {
-        "name": "transportes",
-        "title": "Dados de transporte rodoviário",
-        "notes": "Estatísticas de transporte rodoviário em todo o país.",
-        "tags": [{ "name": "infraestrutura" }]
+        "id": "transportes",
+        "titulo": "Dados de transporte rodoviário",
+        "descricao": "Estatísticas de transporte rodoviário em todo o país.",
+        "temas": ["infraestrutura"],
+        "url": "https://dados.gov.br/dataset/transportes"
       }
-    ]
-  }
+  ]
 }

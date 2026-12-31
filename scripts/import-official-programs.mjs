@@ -751,8 +751,8 @@ const COUNTRY_OPEN_DATA_PORTALS = {
     authority: "GovData (Germany)",
     hosts: ["govdata.de"],
     envVar: "GERMANY_OPEN_DATA_FEED_URL",
-    defaultFeedUrl: "https://www.govdata.de/ckan-api/3/action/package_search?q=Sozialleistungen+Förderung+Zuschuss&rows=50",
-    datasetBaseUrl: "https://www.govdata.de/daten/-/details",
+    defaultFeedUrl: "https://www.govdata.de/ckan/api/3/action/package_search?q=Sozialleistungen+Förderung+Zuschuss&rows=50",
+    datasetBaseUrl: "https://www.govdata.de/suche/daten",
     slugPrefix: "de-govdata",
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|allowance|pension|housing|health|social|support|hilfe|sozial|förderung|foerderung|zuschuss|kindergeld|pflege|rente|familie|leist(?:ung|ungen))/i,
     noise: /(?:tender|procurement|contract|expenditure|financial statement|staff directory|ausschreib|vergab|haushaltsplan)/i,
@@ -775,9 +775,10 @@ const COUNTRY_OPEN_DATA_PORTALS = {
     authority: "Governo Federal do Brasil",
     hosts: ["dados.gov.br"],
     envVar: "BRAZIL_OPEN_DATA_FEED_URL",
-    defaultFeedUrl: "https://dados.gov.br/api/3/action/package_search?q=beneficios+auxilio+assistencia+social&rows=50",
+    defaultFeedUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados?q=${encodeURIComponent("benefício auxílio assistência social")}&pagina=1&tamanhoPagina=50`,
     datasetBaseUrl: "https://dados.gov.br/dados/conjuntos-dados",
     slugPrefix: "br-dados-gov",
+    useRecordUrl: true,
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|allowance|pension|housing|health|social|support|benefício|beneficios|auxílio|auxilio|assistência|assistencia|bolsa|saúde|saude|renda|previdência|previdencia)/i,
     noise: /(?:tender|procurement|contract|expenditure|financial statement|staff directory|licitação|licitacao|contrato|despesa)/i,
   },
@@ -787,6 +788,7 @@ function extractCountryCatalogItems(payload) {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
   if (Array.isArray(payload.result?.results)) return payload.result.results;
+  if (Array.isArray(payload.result)) return payload.result;
   if (Array.isArray(payload.results)) return payload.results;
   if (Array.isArray(payload.data?.results)) return payload.data.results;
   if (Array.isArray(payload.data?.content)) return payload.data.content;
@@ -811,9 +813,9 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
   for (const item of extractCountryCatalogItems(payload)) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const fields = unwrapJsonApiFields(item);
-    const title = localizedText(fields.title || fields.name || fields.label);
-    const description = localizedText(fields.notes || fields.description || fields.summary);
-    const tags = Array.isArray(fields.tags) ? fields.tags : [];
+    const title = localizedText(fields.title || fields.titulo || fields.name || fields.label);
+    const description = localizedText(fields.notes || fields.description || fields.descricao || fields.summary);
+    const tags = Array.isArray(fields.tags) ? fields.tags : Array.isArray(fields.temas) ? fields.temas : [];
     const categories = tags
       .map((tag) => localizedText(tag?.display_name || tag?.name || tag?.title || tag))
       .filter((category, index, all) => category.length >= 2 && all.indexOf(category) === index)
@@ -823,7 +825,19 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
 
     const identifier = String(fields.name || fields.id || "").trim();
     if (!/^[a-z0-9][a-z0-9._-]{0,119}$/i.test(identifier)) continue;
-    const source = `${portal.datasetBaseUrl}/${identifier}`;
+    const sourceCandidate = portal.useRecordUrl && typeof fields.url === "string"
+      ? fields.url
+      : `${portal.datasetBaseUrl}/${identifier}`;
+    let source;
+    try {
+      source = validateOfficialHttpsUrl(sourceCandidate);
+      const hostname = new URL(source).hostname.toLowerCase();
+      if (!portal.hosts.some((host) => hostname === host || hostname.endsWith(`.${host}`))) continue;
+    } catch {
+      continue;
+    }
+    const authority = localizedText(fields.authority || fields.organization?.name || fields.organizacao)
+      || defaults.authority;
     const normalized = normalizeProgramRecord(
       {
         title,
@@ -832,7 +846,7 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
         category: categories[0] || defaults.category || "Public benefits",
         categories,
         region: defaults.region,
-        authority: defaults.authority,
+        authority,
         jurisdiction: defaults.jurisdiction,
       },
       { slugPrefix: portal.slugPrefix },

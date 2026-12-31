@@ -58,6 +58,20 @@ test("country adapters only accept feed URLs hosted by their official portal", a
     /official data\.gov\.au domain/,
   );
 
+  const brazilPrograms = await SOURCE_ADAPTERS.brazil.fetch({
+    feedUrl: SOURCE_ADAPTERS.brazil.defaultFeedUrl,
+    checkedOn: "2026-12-31",
+    fetchImpl: async () => new Response(JSON.stringify({
+      result: [{
+        id: "family-benefit",
+        titulo: "Benefício familiar",
+        descricao: "Informações sobre benefício social para famílias.",
+        url: "https://attacker.example/family-benefit",
+      }],
+    }), { status: 200 }),
+  });
+  assert.deepEqual(brazilPrograms, []);
+
   assert.deepEqual(
     parseCliArgs(["--sources", "australia,germany,japan,brazil"]).sources,
     ["australia", "germany", "japan", "brazil"],
