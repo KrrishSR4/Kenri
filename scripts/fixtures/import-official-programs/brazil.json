@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "result": {
+    "results": [
+      {
+        "name": "apoio-familiar",
+        "title": "Apoio financeiro às famílias",
+        "notes": "Informações sobre benefícios sociais e apoio financeiro para famílias elegíveis.",
+        "tags": [{ "name": "assistência social" }, { "name": "família" }]
+      },
+      {
+        "name": "auxilio-moradia",
+        "title": "Auxílio para moradia",
+        "notes": "Programa de auxílio habitacional e orientação para solicitar o benefício.",
+        "tags": [{ "name": "moradia" }, { "name": "benefício" }]
+      },
+      {
+        "name": "licitacoes-publicas",
+        "title": "Licitações e contratos públicos",
+        "notes": "Dados de licitação, contratos e despesas do governo federal.",
+        "tags": [{ "name": "assistência social" }]
+      },
+      {
+        "name": "transportes",
+        "title": "Dados de transporte rodoviário",
+        "notes": "Estatísticas de transporte rodoviário em todo o país.",
+        "tags": [{ "name": "infraestrutura" }]
+      }
+    ]
+  }
+}

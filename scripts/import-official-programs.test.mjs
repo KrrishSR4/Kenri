@@ -1,11 +1,72 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   MAX_OFFICIAL_RESPONSE_BYTES,
+  SOURCE_ADAPTERS,
   fetchOfficialText,
   isDisallowedHost,
+  parseCliArgs,
   validateOfficialFetchUrl,
 } from "./import-official-programs.mjs";
+
+test("country open-data adapters normalize offline catalog fixtures and filter unrelated datasets", async () => {
+  for (const [id, expectedRegion, expectedHost] of [
+    ["australia", "Australia", "data.gov.au"],
+    ["germany", "Germany", "govdata.de"],
+    ["japan", "Japan", "data.go.jp"],
+    ["brazil", "Brazil", "dados.gov.br"],
+  ]) {
+    const adapter = SOURCE_ADAPTERS[id];
+    const fixtureUrl = new URL(`./fixtures/import-official-programs/${id}.json`, import.meta.url);
+    const fixture = JSON.parse(await readFile(fixtureUrl, "utf8"));
+    let requestedUrl = "";
+    const programs = await adapter.fetch({
+      feedUrl: adapter.defaultFeedUrl,
+      checkedOn: "2026-12-31",
+      fetchImpl: async (url) => {
+        requestedUrl = url;
+        return new Response(JSON.stringify(fixture), { status: 200 });
+      },
+    });
+
+    assert.equal(programs.length, 2, `${id} should retain only relevant benefit records`);
+    const feedHostname = new URL(requestedUrl).hostname;
+    assert.equal(new URL(requestedUrl).protocol, "https:");
+    assert.ok(feedHostname === expectedHost || feedHostname.endsWith(`.${expectedHost}`));
+    for (const program of programs) {
+      const sourceHostname = new URL(program.source).hostname;
+      assert.equal(program.region, expectedRegion);
+      assert.equal(new URL(program.source).protocol, "https:");
+      assert.ok(sourceHostname === expectedHost || sourceHostname.endsWith(`.${expectedHost}`));
+      assert.ok(program.description.length >= 15);
+      assert.equal(program.sourceChecked, "2026-12-31");
+    }
+    assert.ok(programs.every(({ title }) => !/tender|procurement|contract/i.test(title)));
+  }
+});
+
+test("country adapters only accept feed URLs hosted by their official portal", async () => {
+  await assert.rejects(
+    () => SOURCE_ADAPTERS.australia.fetch({
+      feedUrl: "https://data.gov.au.attacker.example/catalog.json",
+      checkedOn: "2026-12-31",
+      fetchImpl: async () => {
+        throw new Error("fetch should not run for a non-official host");
+      },
+    }),
+    /official data\.gov\.au domain/,
+  );
+
+  assert.deepEqual(
+    parseCliArgs(["--sources", "australia,germany,japan,brazil"]).sources,
+    ["australia", "germany", "japan", "brazil"],
+  );
+  assert.deepEqual(
+    parseCliArgs(["--all"]).sources.slice(0, 4),
+    ["australia", "germany", "japan", "brazil"],
+  );
+});
 
 test("isDisallowedHost blocks CGNAT, benchmarking, multicast, reserved, private, and IPv4-mapped IPv6 hosts", () => {
   const blocked = [
