@@ -11,10 +11,14 @@ import {
 } from "./import-official-programs.mjs";
 
 test("country open-data adapters normalize offline catalog fixtures and filter unrelated datasets", async () => {
+  const previousBrazilApiKey = process.env.BRAZIL_OPEN_DATA_API_KEY;
+  if (previousBrazilApiKey == null) {
+    process.env.BRAZIL_OPEN_DATA_API_KEY = "test-api-key";
+  }
   for (const [id, expectedRegion, expectedHost] of [
     ["australia", "Australia", "data.gov.au"],
     ["germany", "Germany", "govdata.de"],
-    ["japan", "Japan", "data.go.jp"],
+    ["japan", "Japan", "data.e-gov.go.jp"],
     ["brazil", "Brazil", "dados.gov.br"],
   ]) {
     const adapter = SOURCE_ADAPTERS[id];
@@ -24,8 +28,11 @@ test("country open-data adapters normalize offline catalog fixtures and filter u
     const programs = await adapter.fetch({
       feedUrl: adapter.defaultFeedUrl,
       checkedOn: "2026-12-31",
-      fetchImpl: async (url) => {
+      fetchImpl: async (url, init) => {
         requestedUrl = url;
+        if (id === "brazil") {
+          assert.equal(init.headers["chave-api-dados"], process.env.BRAZIL_OPEN_DATA_API_KEY);
+        }
         return new Response(JSON.stringify(fixture), { status: 200 });
       },
     });
@@ -44,9 +51,14 @@ test("country open-data adapters normalize offline catalog fixtures and filter u
     }
     assert.ok(programs.every(({ title }) => !/tender|procurement|contract/i.test(title)));
   }
+  if (previousBrazilApiKey == null) {
+    delete process.env.BRAZIL_OPEN_DATA_API_KEY;
+  }
 });
 
 test("country adapters only accept feed URLs hosted by their official portal", async () => {
+  const previousBrazilApiKey = process.env.BRAZIL_OPEN_DATA_API_KEY;
+  process.env.BRAZIL_OPEN_DATA_API_KEY = "test-api-key";
   await assert.rejects(
     () => SOURCE_ADAPTERS.australia.fetch({
       feedUrl: "https://data.gov.au.attacker.example/catalog.json",
@@ -72,6 +84,77 @@ test("country adapters only accept feed URLs hosted by their official portal", a
   });
   assert.deepEqual(brazilPrograms, []);
 
+  const brazilDisplayTitlePrograms = await SOURCE_ADAPTERS.brazil.fetch({
+    feedUrl: SOURCE_ADAPTERS.brazil.defaultFeedUrl,
+    checkedOn: "2026-12-31",
+    fetchImpl: async () => new Response(JSON.stringify({
+      result: [{
+        id: "family-benefit",
+        titulo: "Benefício familiar",
+        descricao: "Informações sobre benefício social para famílias.",
+        url: "https://dados.gov.br/dados/conjuntos-dados/family-benefit",
+        organization: {
+          name: "dss",
+          title: "Department of Social Services",
+        },
+      }],
+    }), { status: 200 }),
+  });
+  assert.equal(brazilDisplayTitlePrograms[0]?.authority, "Department of Social Services");
+
+  const australiaTagProgram = await SOURCE_ADAPTERS.australia.fetch({
+    feedUrl: SOURCE_ADAPTERS.australia.defaultFeedUrl,
+    checkedOn: "2026-12-31",
+    fetchImpl: async () => new Response(JSON.stringify({
+      result: {
+        results: [{
+          name: "family-support",
+          title: "Family support payment",
+          notes: "Information about housing and family benefits.",
+          tags: [
+            { name: "Tag 1" },
+            { name: "Tag 2" },
+            { name: "Tag 3" },
+            { name: "Tag 4" },
+            { name: "Tag 5" },
+            { name: "Tag 6" },
+            { name: "Tag 7" },
+            { name: "Tag 8" },
+            { name: "awarded housing support contracts" },
+          ],
+        }, {
+          name: "family-benefit",
+          title: "Family benefit",
+          notes: "Information about family benefits.",
+          tags: [
+            { name: "Tag 1" },
+            { name: "Tag 2" },
+            { name: "Tag 3" },
+            { name: "Tag 4" },
+            { name: "Tag 5" },
+            { name: "Tag 6" },
+            { name: "Tag 7" },
+            { name: "Tag 8" },
+            { name: "benefits" },
+          ],
+        }],
+      },
+    }), { status: 200 }),
+  });
+  assert.equal(australiaTagProgram.length, 1);
+  assert.equal(australiaTagProgram[0].title, "Family benefit");
+
+  delete process.env.BRAZIL_OPEN_DATA_API_KEY;
+  await assert.rejects(
+    () =>
+      SOURCE_ADAPTERS.brazil.fetch({
+        feedUrl: SOURCE_ADAPTERS.brazil.defaultFeedUrl,
+        checkedOn: "2026-12-31",
+        fetchImpl: async () => new Response("{}", { status: 200 }),
+      }),
+    /requires BRAZIL_OPEN_DATA_API_KEY/,
+  );
+
   assert.deepEqual(
     parseCliArgs(["--sources", "australia,germany,japan,brazil"]).sources,
     ["australia", "germany", "japan", "brazil"],
@@ -80,6 +163,11 @@ test("country adapters only accept feed URLs hosted by their official portal", a
     parseCliArgs(["--all"]).sources.slice(0, 4),
     ["australia", "germany", "japan", "brazil"],
   );
+  if (previousBrazilApiKey == null) {
+    delete process.env.BRAZIL_OPEN_DATA_API_KEY;
+  } else {
+    process.env.BRAZIL_OPEN_DATA_API_KEY = previousBrazilApiKey;
+  }
 });
 
 test("isDisallowedHost blocks CGNAT, benchmarking, multicast, reserved, private, and IPv4-mapped IPv6 hosts", () => {

@@ -100,7 +100,7 @@ flowchart LR
 
 ### Import official open-data catalogs
 
-Australia, Germany, Japan and Brazil have opt-in catalog adapters in `scripts/import-official-programs.mjs`. Each uses an HTTPS feed on that country's official open-data portal, builds dataset landing-page links from catalog identifiers, and filters out unrelated records and procurement noise. Configure a portal-specific feed URL with `AUSTRALIA_OPEN_DATA_FEED_URL`, `GERMANY_OPEN_DATA_FEED_URL`, `JAPAN_OPEN_DATA_FEED_URL` or `BRAZIL_OPEN_DATA_FEED_URL`; any override must remain on the corresponding official portal domain. A one-off `--feed-url` may also be used when importing one source.
+Australia, Germany, Japan and Brazil have opt-in catalog adapters in `scripts/import-official-programs.mjs`. Each uses an HTTPS feed on that country's official open-data portal, builds dataset landing-page links from catalog identifiers, and filters out unrelated records and procurement noise. Configure a portal-specific feed URL with `AUSTRALIA_OPEN_DATA_FEED_URL`, `GERMANY_OPEN_DATA_FEED_URL`, `JAPAN_OPEN_DATA_FEED_URL` or `BRAZIL_OPEN_DATA_FEED_URL`; any override must remain on the corresponding official portal domain. The Brazil adapter also requires `BRAZIL_OPEN_DATA_API_KEY` to authenticate its portal request. A one-off `--feed-url` may also be used when importing one source.
 
 ```sh
 node scripts/import-official-programs.mjs --sources australia,germany,japan,brazil

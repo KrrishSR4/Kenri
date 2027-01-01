@@ -576,6 +576,7 @@ export async function fetchOfficialText(
   url,
   {
     accept = "application/json",
+    headers = {},
     fetchImpl = globalThis.fetch,
     maxBytes = MAX_OFFICIAL_RESPONSE_BYTES,
   } = {},
@@ -591,7 +592,7 @@ export async function fetchOfficialText(
 
   try {
     const response = await fetchImpl(safeUrl, {
-      headers: { Accept: accept },
+      headers: { Accept: accept, ...headers },
       signal: controller.signal,
       redirect: "error",
     });
@@ -743,7 +744,7 @@ const COUNTRY_OPEN_DATA_PORTALS = {
     datasetBaseUrl: "https://data.gov.au/data/dataset",
     slugPrefix: "au-data-gov",
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|concession|pension|family|disability|housing|health|social|support|allowance|payment)/i,
-    noise: /\b(?:tender|procurement|contract|expenditure|financial statement|annual report|staff directory)\b/i,
+    noise: /\b(?:tenders?|procurements?|contracts?|expenditures?|financial statements?|annual reports?|staff directories?)\b/i,
   },
   germany: {
     id: "germany",
@@ -755,19 +756,19 @@ const COUNTRY_OPEN_DATA_PORTALS = {
     datasetBaseUrl: "https://www.govdata.de/suche/daten",
     slugPrefix: "de-govdata",
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|allowance|pension|housing|health|social|support|hilfe|sozial|förderung|foerderung|zuschuss|kindergeld|pflege|rente|familie|leist(?:ung|ungen))/i,
-    noise: /(?:tender|procurement|contract|expenditure|financial statement|staff directory|ausschreib|vergab|haushaltsplan)/i,
+    noise: /(?:tenders?|procurements?|contracts?|expenditures?|financial statements?|staff directories?|ausschreib|vergab|haushaltsplan)/i,
   },
   japan: {
     id: "japan",
     region: "Japan",
     authority: "Government of Japan",
-    hosts: ["data.go.jp"],
+    hosts: ["data.e-gov.go.jp"],
     envVar: "JAPAN_OPEN_DATA_FEED_URL",
-    defaultFeedUrl: `https://www.data.go.jp/data/api/3/action/package_search?q=${encodeURIComponent("給付 補助 支援")}&rows=50`,
-    datasetBaseUrl: "https://www.data.go.jp/data/dataset",
+    defaultFeedUrl: `https://data.e-gov.go.jp/data/api/3/action/package_search?q=${encodeURIComponent("給付 補助 支援")}&rows=50`,
+    datasetBaseUrl: "https://data.e-gov.go.jp/data/dataset",
     slugPrefix: "jp-data-go",
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|allowance|pension|housing|health|social|support)|給付|補助|助成|支援|福祉|手当|生活保護|年金|子育て|障害/i,
-    noise: /\b(?:tender|procurement|contract|expenditure|financial statement|staff directory)\b|入札|調達/i,
+    noise: /\b(?:tenders?|procurements?|contracts?|expenditures?|financial statements?|staff directories?)\b|入札|調達/i,
   },
   brazil: {
     id: "brazil",
@@ -780,7 +781,7 @@ const COUNTRY_OPEN_DATA_PORTALS = {
     slugPrefix: "br-dados-gov",
     useRecordUrl: true,
     relevance: /(?:benefit|welfare|grant|subsid(?:y|ies)|allowance|pension|housing|health|social|support|benefício|beneficios|auxílio|auxilio|assistência|assistencia|bolsa|saúde|saude|renda|previdência|previdencia)/i,
-    noise: /(?:tender|procurement|contract|expenditure|financial statement|staff directory|licitação|licitacao|contrato|despesa)/i,
+    noise: /(?:tenders?|procurements?|contracts?|expenditures?|financial statements?|staff directories?|licitação|licitacao|contratos?|despesa)/i,
   },
 };
 
@@ -818,8 +819,7 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
     const tags = Array.isArray(fields.tags) ? fields.tags : Array.isArray(fields.temas) ? fields.temas : [];
     const categories = tags
       .map((tag) => localizedText(tag?.display_name || tag?.name || tag?.title || tag))
-      .filter((category, index, all) => category.length >= 2 && all.indexOf(category) === index)
-      .slice(0, 8);
+      .filter((category, index, all) => category.length >= 2 && all.indexOf(category) === index);
     const relevanceText = [title, description, ...categories].join(" ");
     if (!portal.relevance.test(relevanceText) || portal.noise.test(relevanceText)) continue;
 
@@ -836,7 +836,12 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
     } catch {
       continue;
     }
-    const authority = localizedText(fields.authority || fields.organization?.name || fields.organizacao)
+    const authority = localizedText(
+      fields.authority ||
+      fields.organization?.title ||
+      fields.organization?.name ||
+      fields.organizacao,
+    )
       || defaults.authority;
     const normalized = normalizeProgramRecord(
       {
@@ -844,7 +849,7 @@ function parseCountryOpenDataFeed(payload, portal, defaults, checkedOn) {
         description,
         source,
         category: categories[0] || defaults.category || "Public benefits",
-        categories,
+        categories: categories.slice(0, 8),
         region: defaults.region,
         authority,
         jurisdiction: defaults.jurisdiction,
@@ -870,8 +875,19 @@ function createCountryOpenDataAdapter(portal) {
         feedUrl || process.env[portal.envVar] || portal.defaultFeedUrl,
         portal,
       );
+      let headers = {};
+      if (portal.id === "brazil") {
+        const apiKey = process.env.BRAZIL_OPEN_DATA_API_KEY?.trim();
+        if (!apiKey) {
+          throw new Error(
+            "Brazil open-data adapter requires BRAZIL_OPEN_DATA_API_KEY.",
+          );
+        }
+        headers = { "chave-api-dados": apiKey };
+      }
       const body = await fetchOfficialText(target, {
         accept: "application/json",
+        headers,
         fetchImpl,
       });
       return parseCountryOpenDataFeed(
